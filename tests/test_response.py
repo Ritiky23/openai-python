@@ -326,3 +326,66 @@ async def test_async_response_parse_expect_model_union_non_json_content(async_cl
     obj = await response.parse(to=cast(Any, Union[CustomModel, OtherModel]))
     assert isinstance(obj, str)
     assert obj == "foo"
+
+
+def test_response_parse_pep604_union(client: OpenAI) -> None:
+    response = APIResponse(
+        raw=httpx2.Response(
+            200,
+            content=json.dumps({"foo": "hello!", "bar": 2}),
+            headers={"Content-Type": "application/json"},
+        ),
+        client=client,
+        stream=False,
+        stream_cls=None,
+        cast_to=str,
+        options=FinalRequestOptions.construct(method="get", url="/foo"),
+    )
+
+    obj = response.parse(to=cast(Any, CustomModel | None))
+    assert isinstance(obj, CustomModel)
+    assert obj.foo == "hello!"
+    assert obj.bar == 2
+
+    null_response = APIResponse(
+        raw=httpx2.Response(200, content=b"null", headers={"Content-Type": "application/json"}),
+        client=client,
+        stream=False,
+        stream_cls=None,
+        cast_to=str,
+        options=FinalRequestOptions.construct(method="get", url="/foo"),
+    )
+
+    assert null_response.parse(to=cast(Any, CustomModel | None)) is None
+
+
+@pytest.mark.asyncio
+async def test_async_response_parse_pep604_union(async_client: AsyncOpenAI) -> None:
+    response = AsyncAPIResponse(
+        raw=httpx2.Response(
+            200,
+            content=json.dumps({"foo": "hello!", "bar": 2}),
+            headers={"Content-Type": "application/json"},
+        ),
+        client=async_client,
+        stream=False,
+        stream_cls=None,
+        cast_to=str,
+        options=FinalRequestOptions.construct(method="get", url="/foo"),
+    )
+
+    obj = await response.parse(to=cast(Any, CustomModel | None))
+    assert isinstance(obj, CustomModel)
+    assert obj.foo == "hello!"
+    assert obj.bar == 2
+
+    null_response = AsyncAPIResponse(
+        raw=httpx2.Response(200, content=b"null", headers={"Content-Type": "application/json"}),
+        client=async_client,
+        stream=False,
+        stream_cls=None,
+        cast_to=str,
+        options=FinalRequestOptions.construct(method="get", url="/foo"),
+    )
+
+    assert await null_response.parse(to=cast(Any, CustomModel | None)) is None
